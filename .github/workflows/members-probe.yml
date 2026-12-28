@@ -1,0 +1,23 @@
+name: members-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: members-probe
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/cowen/members_probe.py
+      - name: yt-dlp comparison
+        run: |
+          pip -q install -U yt-dlp
+          for v in z_O4cqnNHv0 czT7so4Eo7s; do
+            echo "yt-dlp $v: $(yt-dlp --skip-download --no-warnings --print availability https://www.youtube.com/watch?v=$v 2>&1 | tail -n 1 | cut -c1-200)"
+          done
