@@ -28,7 +28,8 @@ scripts/common/yt.py shared by the two watchers: YouTube GET helper (headers, re
 scripts/cowen/       cowen_watch.py
 scripts/podcast/     podcast_watch.py
 scripts/paper/       paper_track.py, rules.py (standalone, does not use scripts/common)
-state/               cowen-seen.json, podcast-seen.json (dedupe state, committed by the workflows)
+state/               cowen-seen.json, podcast-seen.json (dedupe state), cowen-members.json (members-only
+                     videos waiting to become public), committed by the workflows
 paper/               paper-track records and summary
 ```
 
@@ -40,7 +41,29 @@ Checks Benjamin Cowen's YouTube channel (`@benjaminjcowen`, channel id `UCRvqjQP
 
 - `scripts/cowen/cowen_watch.py`: reads the channel's `/videos` tab and falls back to the RSS feed. When the RSS fallback is used, Shorts are filtered out with a `/shorts/<id>` check.
 - `state/cowen-seen.json`: video IDs that were already handled. The workflow commits it back with `[skip ci]`. A video is marked seen only after the webhook returns 2xx.
-- `.github/workflows/cowen-watch.yml`: dispatched every 5 minutes by the Cloudflare Worker (see Triggers), or run manually with `test=true` (plus an optional `video_id`) to send a test payload without changing state.
+- `.github/workflows/cowen-watch.yml`: dispatched every 5 minutes by the Cloudflare Worker (see Triggers), or run manually with `test=true` (plus an optional `video_id`) to send a test payload without changing state, or with `dry_run=true` to re-check the members-only list and print any `now-public` payload without posting or changing state.
+
+### Members-only -> public
+
+A new long video is still sent once when it first appears, even if it is members-only. After that POST, the watcher checks whether the video is members-only; if it is (or if the check is inconclusive), the video is added to `state/cowen-members.json`.
+
+Every run re-checks each tracked video:
+
+- still members-only: stays on the list (and is marked `confirmed_members: true`).
+- unknown (HTTP error, bot wall, missing data, unavailable): stays on the list and is retried next run.
+- public and previously confirmed members-only: one webhook POST with `"event": "now-public"`; removed from the list only after a 2xx response, so it is sent once.
+- public but never confirmed members-only: removed without a POST (the original new-video webhook already covered it).
+- tracked for more than 30 days (`tracked_since`): dropped without a POST.
+
+`now-public` payload:
+
+```json
+{"event": "now-public", "video_id": "...", "title": "...", "url": "https://www.youtube.com/watch?v=...",
+ "published": "<upload time stored when tracked, may be empty>", "public_at": "<RSS published time, empty if RSS unavailable>",
+ "public_at_source": "rss | unknown", "detected_at": "<UTC time of detection>", "test": false}
+```
+
+Access check: YouTube InnerTube `POST /youtubei/v1/next` (WEB client). The `videoPrimaryInfoRenderer` of a members-only video carries a `BADGE_STYLE_TYPE_MEMBERS_ONLY` badge; a public video has the primary info block without that badge. The watch page, the player endpoint and yt-dlp are often bot-walled from GitHub runners, so they are not used. Only the badge inside the primary info block counts, because public pages also contain "members-only perks" tooltips.
 
 The webhook URL and key are stored only in the repo secrets `COWEN_WEBHOOK_URL` and `COWEN_WEBHOOK_KEY`.
 

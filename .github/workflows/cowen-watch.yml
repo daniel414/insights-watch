@@ -12,6 +12,10 @@ on:
         description: "optional video id for test mode"
         type: string
         default: ""
+      dry_run:
+        description: "dry run: re-check members-only tracking list, print any now-public payload, no POST, state untouched"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -48,13 +52,14 @@ jobs:
           COWEN_WEBHOOK_KEY: ${{ secrets.COWEN_WEBHOOK_KEY }}
           TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.test && 'true' || 'false' }}
           VIDEO_ID: ${{ inputs.video_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
         run: python scripts/cowen/cowen_watch.py
       - name: Commit state
-        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.test) }}
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && (inputs.test || inputs.dry_run)) }}
         run: |
           git config user.name "cowen-watch[bot]"
           git config user.email "cowen-watch@users.noreply.github.com"
-          for f in state/cowen-seen.json state/cowen-health.json; do [ -f "$f" ] && git add "$f"; done; true
+          for f in state/cowen-seen.json state/cowen-health.json state/cowen-members.json; do [ -f "$f" ] && git add "$f"; done; true
           if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
           git commit -m "cowen-watch: update seen state [skip ci]"
           for i in 1 2 3 4 5; do
