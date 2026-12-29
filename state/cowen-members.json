@@ -1,6 +1,16 @@
 {
   "tracking": [
     {
+      "video_id": "1SgJNAO7SsU",
+      "title": "Tuesday Update (Members Video)",
+      "url": "https://www.youtube.com/watch?v=1SgJNAO7SsU",
+      "published": "2026-12-29T11:57:31-08:00",
+      "tracked_since": "2026-12-29T20:05:24Z",
+      "confirmed_members": true,
+      "last_status": "members",
+      "source": "cowen-watch"
+    },
+    {
       "video_id": "P3JB0CdCMdI",
       "title": "Members Video (Tuesday Update)",
       "url": "https://www.youtube.com/watch?v=P3JB0CdCMdI",
@@ -31,5 +41,5 @@
       "source": "init from cowen-deferred.json wait-public"
     }
   ],
-  "updated": "2026-12-29T00:10:00Z"
+  "updated": "2026-12-29T20:05:24Z"
 }
